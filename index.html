@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#58cc02">
+<title>速成輸入法練習</title>
+<style>
+  :root{
+    --green:#58cc02; --green-d:#46a302;
+    --blue:#1cb0f6; --blue-d:#1899d6;
+    --red:#ff4b4b; --red-d:#e03e3e;
+    --gray:#e5e5e5; --gray-d:#afafaf;
+    --ink:#3c3c3c; --bg:#ffffff;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;
+    -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;}
+  html,body{margin:0; height:100%; width:100%; overflow:hidden;
+    font-family:-apple-system,"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;
+    color:var(--ink); background:var(--bg); touch-action:manipulation;}
+  #app{display:flex; flex-direction:column; height:100%; width:100%;
+    max-width:520px; margin:0 auto;
+    padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);}
+
+  /* ===== 頂部狀態列 ===== */
+  .topbar{display:flex; align-items:center; gap:12px; padding:14px 16px 6px;}
+  .pbar{flex:1; height:16px; background:var(--gray); border-radius:99px; overflow:hidden;}
+  .pfill{height:100%; width:0%; background:var(--green); border-radius:99px;
+    transition:width .35s cubic-bezier(.4,0,.2,1);}
+  .score{display:flex; align-items:center; gap:5px; font-weight:800; font-size:19px; color:var(--green-d);}
+  .score .ic{font-size:20px;}
+
+  /* ===== 題目區 ===== */
+  .stage{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    position:relative; padding:8px 16px;}
+  .qlabel{font-size:15px; color:var(--gray-d); font-weight:700; margin-bottom:6px; letter-spacing:2px;}
+  .char{font-size:32vw; line-height:1; font-weight:600;
+    max-height:42vh; transition:transform .12s;}
+  @media (min-width:520px){ .char{font-size:170px;} }
+  .char.pop{animation:pop .3s;}
+  @keyframes pop{0%{transform:scale(.6);opacity:.2}60%{transform:scale(1.08)}100%{transform:scale(1)}}
+
+  /* 已選碼 */
+  .codeRow{display:flex; gap:12px; min-height:84px; margin-top:18px; align-items:center;}
+  .chip{width:64px; height:78px; border-radius:16px; background:#f0f7ff;
+    border:2px solid var(--blue); display:flex; flex-direction:column;
+    align-items:center; justify-content:center; animation:pop .18s;}
+  .chip .rad{font-size:34px; line-height:1; font-weight:600; color:var(--blue-d);}
+  .chip .ltr{font-size:14px; font-weight:800; color:var(--blue); margin-top:2px;}
+  .chip.empty{background:transparent; border:2px dashed var(--gray); animation:none;}
+  .chip.empty .rad{color:var(--gray);}
+
+  .stage.shake{animation:shake .4s;}
+  @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-9px)}
+    40%{transform:translateX(9px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+
+  /* ===== 鍵盤 ===== */
+  .kbd{padding:8px 5px 12px; background:#f7f7f7; border-top:1px solid #ececec;}
+  .krow{display:flex; justify-content:center; gap:5px; margin:4px 0;}
+  .key{flex:1; max-width:48px; height:58px; border:none; border-radius:11px;
+    background:#fff; box-shadow:0 2px 0 var(--gray-d);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    font-family:inherit; cursor:pointer; transition:transform .05s, box-shadow .05s;}
+  .key:active{transform:translateY(2px); box-shadow:0 0 0 var(--gray-d); background:#eef6ff;}
+  .key .kl{font-size:17px; font-weight:800; color:var(--ink); line-height:1;}
+  .key .kr{font-size:14px; color:var(--gray-d); line-height:1.2; margin-top:2px; font-weight:600;}
+  .key:disabled{opacity:.45;}
+
+  /* ===== 回饋底板 ===== */
+  .sheet{position:fixed; left:0; right:0; bottom:0; z-index:30;
+    transform:translateY(110%); transition:transform .28s cubic-bezier(.2,.7,.3,1);
+    padding:18px 18px calc(18px + env(safe-area-inset-bottom));
+    border-radius:22px 22px 0 0; max-width:520px; margin:0 auto;}
+  .sheet.show{transform:translateY(0);}
+  .sheet.ok{background:#d7ffb8;}
+  .sheet.no{background:#ffdfe0;}
+  .sheet .title{display:flex; align-items:center; gap:10px; font-size:22px; font-weight:900;}
+  .sheet.ok .title{color:#58a700;}
+  .sheet.no .title{color:#ea2b2b;}
+  .badge{width:38px; height:38px; border-radius:50%; display:flex; align-items:center;
+    justify-content:center; color:#fff; font-size:24px; font-weight:900;}
+  .sheet.ok .badge{background:#58a700;}
+  .sheet.no .badge{background:#ea2b2b;}
+  .ansLine{margin:10px 0 14px; font-size:17px; font-weight:700; color:#7a3a3a;}
+  .ansLine b{font-size:22px; color:#ea2b2b;}
+  .btn{width:100%; height:54px; border:none; border-radius:15px; font-family:inherit;
+    font-size:18px; font-weight:900; letter-spacing:2px; color:#fff; cursor:pointer;}
+  .btn.green{background:var(--green); box-shadow:0 4px 0 var(--green-d);}
+  .btn.red{background:var(--red); box-shadow:0 4px 0 var(--red-d);}
+  .btn:active{transform:translateY(3px); box-shadow:none;}
+
+  /* ===== 結算 / 開始畫面 ===== */
+  .screen{position:fixed; inset:0; z-index:40; background:var(--bg);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; padding:30px; gap:14px; max-width:520px; margin:0 auto;}
+  .screen.hide{display:none;}
+  .bigemoji{font-size:84px;}
+  .screen h1{font-size:30px; font-weight:900; margin:0; color:var(--ink);}
+  .screen p{margin:0; font-size:17px; color:var(--gray-d); font-weight:700; line-height:1.5;}
+  .stats{display:flex; gap:14px; margin:8px 0;}
+  .stat{background:#f7f7f7; border-radius:18px; padding:16px 22px; min-width:108px;}
+  .stat .v{font-size:34px; font-weight:900; color:var(--green-d);}
+  .stat .k{font-size:13px; font-weight:800; color:var(--gray-d); letter-spacing:1px;}
+  .screen .btn{max-width:320px;}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <div class="pbar"><div class="pfill" id="pfill"></div></div>
+    <div class="score"><span class="ic">🏆</span><span id="score">0</span></div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="qlabel">打出這個字的速成碼</div>
+    <div class="char" id="char">字</div>
+    <div class="codeRow" id="codeRow"></div>
+  </div>
+
+  <div class="kbd" id="kbd"></div>
+</div>
+
+<!-- 回饋底板 -->
+<div class="sheet" id="sheet">
+  <div class="title"><span class="badge" id="badge">✓</span><span id="sheetTitle">答對了！</span></div>
+  <div class="ansLine" id="ansLine"></div>
+  <button class="btn red" id="contBtn">繼 續</button>
+</div>
+
+<!-- 開始畫面 -->
+<div class="screen" id="startScreen">
+  <div class="bigemoji">⌨️</div>
+  <h1>速成輸入法練習</h1>
+  <p>每局 10 題，看中文字、<br>用下方鍵盤打出「首碼＋尾碼」。<br>答對 +10 分，答錯 −5 分。</p>
+  <button class="btn green" id="startBtn">開 始 挑 戰</button>
+</div>
+
+<!-- 結算畫面 -->
+<div class="screen hide" id="endScreen">
+  <div class="bigemoji" id="endEmoji">🎉</div>
+  <h1 id="endTitle">挑戰完成！</h1>
+  <div class="stats">
+    <div class="stat"><div class="v" id="finalScore">0</div><div class="k">總分</div></div>
+    <div class="stat"><div class="v" id="finalAcc">0%</div><div class="k">正確率</div></div>
+  </div>
+  <p id="endMsg"></p>
+  <button class="btn green" id="againBtn">再 玩 一 次</button>
+</div>
+
+<script>
+/* ====== 速成字庫（2000 字，倉頡碼推導：首字母+尾字母）====== */
+const DICT={"的":"HI","一":"M","是":"AO","不":"MF","了":"NN","在":"KG","人":"O","有":"KB","我":"HI","他":"OD","這":"YR","個":"OR","們":"ON","中":"L","來":"DO","上":"YM","大":"K","爲":"BF","和":"HR","國":"WM","地":"GD","到":"MN","以":"VO","說":"YU","時":"AI","要":"MV","就":"YU","出":"UU","會":"OA","可":"MR","也":"PD","你":"OF","對":"TI","生":"HM","能":"IP","而":"ML","子":"ND","那":"SL","得":"HI","於":"YY","着":"TU","下":"MY","自":"HU","之":"IO","年":"OQ","過":"YR","發":"NE","後":"HE","作":"OS","裏":"YV","用":"BQ","道":"YU","行":"HN","所":"HL","然":"BF","家":"JO","種":"HG","事":"JN","成":"IS","方":"YS","多":"NI","經":"VM","麼":"II","去":"GI","法":"EI","學":"HD","如":"VR","都":"JL","同":"BR","現":"MU","當":"FW","沒":"EE","動":"HS","面":"ML","起":"GU","看":"HU","定":"JO","天":"MK","分":"CH","還":"YV","進":"YG","好":"VD","小":"NC","部":"YL","其":"TC","些":"YM","主":"YG","樣":"DE","理":"MG","心":"P","她":"VD","本":"DM","前":"TN","開":"AT","但":"OM","因":"WK","只":"RC","從":"HO","想":"DP","實":"JC","日":"A","軍":"BJ","者":"JA","意":"YP","無":"OF","力":"KS","它":"JP","與":"HC","長":"SV","把":"QU","機":"DI","十":"J","民":"RP","第":"HH","公":"CI","此":"YP","已":"SU","工":"MM","使":"OK","情":"PB","明":"AB","性":"PM","知":"OR","全":"OG","三":"MM","又":"NK","關":"AT","點":"WR","正":"MM","業":"TD","外":"NY","將":"VI","兩":"MO","高":"YR","間":"AA","由":"LW","問":"AR","很":"HV","最":"AE","重":"HG","並":"TC","物":"HH","手":"Q","應":"IP","戰":"RI","向":"HR","頭":"MC","文":"YK","體":"BT","政":"MK","美":"TK","相":"DU","見":"BU","被":"LE","利":"HN","什":"OJ","二":"MM","等":"HI","產":"YM","或":"IM","新":"YL","己":"SU","制":"HN","身":"HH","果":"WD","加":"KR","西":"MW","斯":"TL","月":"B","話":"YR","合":"OR","回":"WR","特":"HI","代":"OP","內":"OB","信":"OR","表":"QV","化":"OP","老":"JP","給":"VR","世":"PT","位":"OT","次":"IO","度":"IE","門":"AN","任":"OG","常":"FB","先":"HU","海":"EY","通":"YB","教":"JK","兒":"HU","原":"MF","東":"DW","聲":"GJ","提":"QO","立":"YT","及":"NE","比":"PP","員":"RC","解":"NQ","水":"E","名":"NR","真":"JC","論":"YB","處":"YN","走":"GO","義":"TI","各":"HR","入":"OH","幾":"VI","口":"R","認":"YP","條":"OD","平":"MJ","系":"HF","氣":"OD","題":"AC","活":"ER","爾":"MK","更":"MK","別":"RN","打":"QN","女":"V","變":"VK","四":"WC","神":"IL","總":"VP","何":"OR","電":"MU","數":"LK","安":"JV","少":"FH","報":"GE","才":"DH","結":"VR","反":"HE","受":"BE","目":"BU","太":"KI","量":"AG","再":"MB","感":"IP","建":"NQ","務":"NS","做":"OK","接":"QV","必":"PH","場":"GH","件":"OQ","計":"YJ","管":"HR","期":"TB","市":"YB","直":"JM","德":"HP","資":"IC","命":"OL","山":"U","金":"C","指":"QA","克":"JU","許":"YJ","統":"VU","區":"SR","保":"OD","至":"MG","隊":"NO","形":"MH","社":"IG","便":"OK","空":"JM","決":"EK","治":"ER","展":"SV","馬":"SF","科":"HJ","司":"SR","五":"MM","基":"TG","眼":"BV","書":"LA","非":"LY","則":"BN","聽":"SP","白":"HA","卻":"CL","界":"WL","達":"YQ","光":"FU","放":"YK","強":"NI","即":"AL","像":"OO","難":"TG","且":"BM","權":"DG","思":"WP","王":"MG","象":"NO","完":"JU","設":"YE","式":"IM","色":"NU","路":"RR","記":"YU","南":"JJ","品":"RR","住":"OG","告":"HR","類":"FC","求":"IE","據":"QO","程":"HG","北":"LP","邊":"YS","死":"MP","張":"NV","該":"YO","交":"YK","規":"QU","萬":"TB","取":"SE","拉":"QT","格":"DR","望":"YG","覺":"HU","術":"HN","領":"OC","共":"TC","確":"MG","傳":"OI","師":"HB","觀":"TU","清":"EB","今":"ON","切":"PH","院":"NU","讓":"YV","識":"YA","候":"OK","帶":"KB","導":"YI","爭":"BD","運":"YJ","笑":"HK","飛":"NO","風":"HI","步":"YH","改":"SK","收":"VK","根":"DV","幹":"JJ","造":"YR","言":"YR","聯":"ST","持":"QI","組":"VM","每":"OI","濟":"EX","車":"JJ","親":"YU","極":"DM","林":"DD","服":"BE","快":"PK","辦":"YJ","議":"YI","往":"HG","元":"MU","英":"TK","士":"JM","證":"YT","近":"YL","失":"HO","轉":"JI","夫":"QO","令":"OI","準":"EJ","布":"KB","始":"VR","怎":"OP","呢":"RP","存":"KD","未":"JD","遠":"YV","叫":"RL","臺":"GG","單":"RJ","影":"AH","具":"BC","羅":"WG","字":"JD","愛":"BE","擊":"JQ","流":"EU","備":"OB","兵":"OC","連":"YJ","調":"YR","深":"ED","商":"YR","算":"HT","質":"HC","團":"WI","集":"OD","百":"MA","需":"ML","價":"OC","花":"TP","黨":"FF","華":"TJ","城":"GS","石":"MR","級":"VE","整":"DM","府":"II","離":"YG","況":"EU","亞":"MM","請":"YB","技":"QE","際":"NF","約":"VI","示":"MF","復":"HE","病":"KB","息":"HP","究":"JN","線":"VE","似":"OO","官":"JR","火":"F","斷":"VL","精":"FB","滿":"EB","支":"JE","視":"IU","消":"EB","越":"GV","器":"RR","容":"JR","照":"AF","須":"HC","九":"KN","增":"GA","研":"MT","寫":"JF","稱":"HB","企":"OM","八":"HO","功":"MS","嗎":"RF","包":"PU","片":"LL","史":"LK","委":"HV","乎":"HD","查":"DM","輕":"JM","易":"AH","早":"AJ","曾":"CA","除":"ND","農":"TV","找":"QI","裝":"VV","廣":"IC","顯":"AC","吧":"RU","阿":"NR","李":"DD","標":"DF","談":"YF","喫":"RK","圖":"WW","念":"OP","六":"YC","引":"NL","歷":"MM","首":"TU","醫":"SW","局":"SR","突":"JK","專":"JI","費":"LC","號":"RN","盡":"LT","另":"RS","周":"BR","較":"JK","注":"EG","語":"YR","僅":"OM","考":"JS","落":"TR","青":"QB","隨":"NB","選":"YC","列":"MN","武":"MM","紅":"VM","響":"VA","雖":"RG","推":"QG","勢":"GS","參":"IH","希":"KB","古":"JR","衆":"HO","構":"DB","房":"HS","半":"FQ","節":"HL","土":"G","投":"QE","某":"TD","案":"JD","黑":"WF","維":"VG","革":"TJ","劃":"LN","敵":"YK","致":"MK","陳":"NW","律":"HQ","足":"RO","態":"IP","護":"YE","七":"JU","興":"HC","派":"EV","孩":"NO","驗":"SO","責":"QC","營":"FR","星":"AM","夠":"NR","章":"YJ","音":"YA","跟":"RV","志":"GP","底":"IM","站":"YR","嚴":"RK","巴":"AU","例":"ON","防":"NS","族":"YK","供":"OC","效":"YK","續":"VC","施":"YD","留":"HW","講":"YB","型":"MG","料":"FJ","終":"VY","答":"HR","緊":"SF","黃":"TC","絕":"VU","奇":"KR","察":"JF","母":"WI","京":"YF","段":"HE","依":"OV","批":"QP","羣":"SQ","項":"MC","故":"JK","按":"QV","河":"ER","米":"FD","圍":"WQ","江":"EM","織":"VA","害":"JR","鬥":"LN","雙":"OE","境":"GU","客":"JR","紀":"VU","採":"QD","舉":"HQ","殺":"KE","攻":"MK","父":"CK","蘇":"TD","密":"JU","低":"OM","朝":"JB","友":"KE","訴":"YY","止":"YM","細":"VW","願":"MC","千":"HJ","值":"OM","仍":"OS","男":"WS","錢":"CI","破":"ME","網":"VV","熱":"GF","助":"BS","倒":"ON","育":"YB","屬":"SI","坐":"OG","帝":"YB","限":"NV","船":"HR","臉":"BO","職":"SA","速":"YL","刻":"YN","樂":"VD","否":"MR","剛":"BN","威":"IV","毛":"HU","狀":"VK","率":"YJ","甚":"TV","獨":"KI","球":"ME","般":"HE","普":"TA","怕":"PA","彈":"NJ","校":"DK","苦":"TR","創":"ON","假":"OE","久":"NO","錯":"CA","承":"NO","印":"HL","晚":"AU","蘭":"TW","試":"YM","股":"BE","拿":"OQ","腦":"BW","預":"NC","誰":"YG","益":"TT","陽":"NH","若":"TR","哪":"RL","微":"HK","尼":"SP","繼":"VI","送":"YK","急":"NP","血":"HT","驚":"TF","傷":"OH","素":"QF","藥":"TD","適":"YB","波":"EE","夜":"YK","省":"FU","初":"LH","喜":"GR","衛":"HN","源":"EF","食":"OV","險":"NO","待":"HI","述":"YD","陸":"NG","習":"SA","置":"WM","居":"SR","勞":"FS","財":"BH","環":"MV","排":"QY","福":"IW","納":"VB","歡":"TO","雷":"MW","警":"TR","獲":"KE","模":"DK","充":"YU","負":"NC","雲":"MI","停":"ON","木":"D","遊":"YD","龍":"YP","樹":"DI","疑":"PO","層":"SA","冷":"II","洲":"EL","衝":"HN","射":"HI","略":"WR","範":"HU","竟":"YU","句":"PR","室":"JG","異":"WC","激":"EK","漢":"EO","村":"DI","哈":"RR","策":"HB","演":"EC","簡":"HA","卡":"YY","罪":"WY","判":"FN","擔":"QR","州":"IL","靜":"QD","退":"YV","既":"AU","衣":"YV","您":"OP","宗":"JF","積":"HC","餘":"OD","痛":"KB","檢":"DO","差":"TM","富":"JW","靈":"MO","協":"JS","角":"NG","佔":"OR","配":"MU","徵":"HK","修":"OH","皮":"DE","揮":"QJ","勝":"BS","降":"NQ","階":"NA","審":"JW","沉":"EN","堅":"SG","善":"TR","媽":"VF","劉":"HN","讀":"YC","啊":"RR","超":"GR","免":"NU","壓":"MG","銀":"CV","買":"WC","皇":"HG","養":"TV","伊":"OK","懷":"PV","執":"GI","副":"MN","亂":"BU","抗":"QN","犯":"KU","追":"YR","幫":"GB","宣":"JM","佛":"ON","歲":"YH","航":"HN","優":"OE","怪":"PG","香":"HA","著":"TA","田":"W","鐵":"CG","控":"QM","稅":"HU","左":"KM","右":"KR","份":"OH","穿":"JH","藝":"TI","背":"LB","陣":"NJ","草":"TJ","腳":"BL","概":"DU","惡":"MP","塊":"GI","頓":"PC","敢":"MK","守":"JI","酒":"EW","島":"HU","託":"YP","央":"LK","戶":"HS","烈":"MF","洋":"EQ","哥":"MR","索":"JF","胡":"JB","款":"GO","靠":"HY","評":"YJ","版":"LE","寶":"JC","座":"IG","釋":"HJ","景":"AF","顧":"HC","弟":"CH","登":"NT","貨":"OC","互":"MM","付":"OI","伯":"OA","慢":"PE","歐":"SO","換":"QK","聞":"AJ","危":"NU","忙":"PV","核":"DO","暗":"AA","姐":"VM","介":"OL","壞":"GV","討":"YI","麗":"MP","良":"IV","序":"IN","升":"HT","監":"ST","臨":"SR","亮":"YN","露":"MR","永":"IE","呼":"RD","味":"RD","野":"WN","架":"KD","域":"GM","沙":"EH","掉":"QJ","括":"QR","艦":"HT","魚":"NF","雜":"YG","誤":"YK","灣":"EN","吉":"GR","減":"ER","編":"VB","楚":"DO","肯":"YB","測":"EN","敗":"BK","屋":"SG","跑":"RU","夢":"TN","散":"TK","溫":"ET","困":"WD","劍":"ON","漸":"EL","封":"GI","救":"IK","貴":"LC","槍":"DR","缺":"OK","樓":"DV","縣":"BF","尚":"FR","毫":"YU","移":"HN","娘":"VV","朋":"BB","畫":"LM","班":"MG","智":"OA","亦":"YC","耳":"SJ","恩":"WP","短":"OT","掌":"FQ","恐":"MP","遺":"YC","固":"WR","席":"IB","松":"DI","祕":"IH","謝":"YI","魯":"NA","遇":"YB","康":"IE","慮":"YP","幸":"GJ","均":"GM","銷":"CB","鍾":"CG","詩":"YI","藏":"TS","趕":"GJ","劇":"YN","票":"MF","損":"QC","忽":"PP","巨":"SS","炮":"FU","舊":"TX","端":"YB","探":"QD","湖":"EB","錄":"CE","葉":"TD","春":"QA","鄉":"VL","附":"NI","吸":"RE","予":"NN","禮":"IT","港":"EU","雨":"MY","呀":"RH","板":"DE","庭":"IG","婦":"VB","歸":"HB","睛":"BB","飯":"OE","額":"JC","含":"OR","順":"LC","輸":"JN","搖":"QU","招":"QR","婚":"VA","脫":"BU","補":"LB","謂":"YB","督":"YU","毒":"QI","油":"EW","療":"KF","旅":"YV","澤":"EJ","材":"DH","滅":"EF","逐":"YO","莫":"TK","筆":"HQ","亡":"YV","鮮":"NQ","詞":"YR","聖":"SG","擇":"QJ","尋":"SI","廠":"IK","睡":"BM","博":"JI","勒":"TS","煙":"FG","授":"QE","諾":"YR","倫":"OB","岸":"UJ","奧":"HK","唐":"IR","賣":"GC","俄":"OI","炸":"FS","載":"JJ","洛":"ER","健":"OQ","堂":"FG","旁":"YS","宮":"JR","喝":"RV","借":"OA","君":"SR","禁":"DF","陰":"NI","園":"WV","謀":"YD","宋":"JD","避":"YJ","抓":"QO","榮":"FD","姑":"VR","孫":"NF","逃":"YO","牙":"MH","束":"DL","跳":"RO","頂":"MC","玉":"MI","鎮":"CC","雪":"MM","午":"OJ","練":"VF","迫":"YA","爺":"CL","篇":"HB","肉":"OO","嘴":"RB","館":"OR","遍":"YB","凡":"HI","礎":"MO","洞":"ER","卷":"FU","坦":"GM","牛":"HQ","寧":"JN","紙":"VP","諸":"YA","訓":"YL","私":"HI","莊":"TG","祖":"IM","絲":"VF","翻":"HM","暴":"AE","森":"DD","塔":"GR","默":"WK","握":"QG","戲":"YI","隱":"NP","熟":"YF","骨":"BB","訪":"YS","弱":"NM","蒙":"TO","歌":"MO","店":"IR","鬼":"HI","軟":"JO","典":"TC","欲":"CO","薩":"TM","夥":"WN","遭":"YA","盤":"HT","爸":"CU","擴":"QC","蓋":"TT","弄":"MT","雄":"KG","穩":"HP","忘":"YP","億":"OP","刺":"DN","擁":"QG","徒":"HO","姆":"VI","楊":"DH","齊":"YX","賽":"JC","趣":"GE","曲":"TW","刀":"SH","牀":"VD","迎":"YL","冰":"IE","虛":"YM","玩":"MU","析":"DL","窗":"JE","醒":"MM","妻":"JV","透":"YS","購":"BB","替":"QA","塞":"JG","努":"VS","休":"OD","虎":"YN","揚":"QH","途":"YD","侵":"OE","刑":"MN","綠":"VE","兄":"RU","迅":"YJ","套":"KI","貿":"HC","畢":"WJ","唯":"RG","谷":"CR","輪":"JB","庫":"IJ","跡":"RC","尤":"IU","競":"YU","街":"HN","促":"OO","延":"NM","震":"MV","棄":"YD","甲":"WL","偉":"OQ","麻":"ID","川":"LL","申":"LL","緩":"VE","潛":"EA","閃":"AO","售":"OR","燈":"FT","針":"CJ","哲":"QR","絡":"VR","抵":"QM","朱":"HD","埃":"GK","抱":"QU","鼓":"GE","植":"DM","純":"VU","夏":"ME","忍":"SP","頁":"MC","傑":"OD","築":"HD","折":"QL","鄭":"TL","貝":"BC","尊":"TI","吳":"RK","秀":"HS","混":"EP","臣":"SL","雅":"MG","振":"QV","染":"ED","盛":"IT","怒":"VP","舞":"OQ","圓":"WC","搞":"QB","狂":"KG","措":"QA","姓":"VM","殘":"MI","秋":"HF","培":"GR","迷":"YD","誠":"YS","寬":"JI","宇":"JD","猛":"KT","擺":"QP","梅":"DY","毀":"HE","伸":"OL","摩":"IQ","盟":"AT","末":"DJ","乃":"NS","悲":"LP","拍":"QA","丁":"MN","趙":"GB","硬":"MK","麥":"JE","蔣":"TI","操":"QD","耶":"SL","阻":"NM","訂":"YN","彩":"BH","抽":"QW","贊":"HC","魔":"II","紛":"VH","沿":"ER","喊":"RR","違":"YQ","妹":"VD","浪":"EV","匯":"SG","幣":"FB","豐":"UT","藍":"TT","殊":"MD","獻":"YK","桌":"YD","啦":"RT","瓦":"MI","萊":"TO","援":"QE","譯":"YJ","奪":"KI","汽":"EN","燒":"FU","距":"RS","裁":"JV","偏":"OB","符":"HI","勇":"NS","觸":"NI","課":"YD","敬":"TK","哭":"RK","懂":"PG","牆":"VW","襲":"YV","召":"SR","罰":"WN","俠":"OO","廳":"IP","拜":"HJ","巧":"MS","側":"ON","韓":"JQ","冒":"AU","債":"OC","曼":"AE","融":"MI","慣":"PC","享":"YD","戴":"JC","童":"YG","猶":"KW","乘":"HP","掛":"QY","獎":"VK","紹":"VR","厚":"MD","縱":"VO","障":"NJ","訊":"YJ","涉":"EH","徹":"HK","刊":"MN","丈":"JK","爆":"FE","烏":"HF","役":"HE","描":"QW","洗":"EU","瑪":"MF","患":"LP","妙":"VH","鏡":"CU","唱":"RA","煩":"FC","籤":"HM","仙":"OU","彼":"HE","弗":"LN","症":"KM","仿":"OS","傾":"OC","牌":"LJ","陷":"NX","鳥":"HF","轟":"JJ","咱":"RU","菜":"TD","閉":"AH","奮":"KW","慶":"IE","撤":"QK","淚":"EK","茶":"TD","疾":"KK","緣":"VO","播":"QW","朗":"IB","杜":"DG","奶":"VS","季":"HD","丹":"BY","狗":"KR","尾":"SU","儀":"OI","偷":"ON","奔":"KT","珠":"MD","蟲":"LI","駐":"SG","孔":"NU","宜":"JM","艾":"TK","橋":"DB","淡":"EF","翼":"SC","恨":"PV","繁":"OF","寒":"JY","伴":"OQ","嘆":"RO","旦":"AM","愈":"OP","潮":"EB","糧":"FG","縮":"VA","罷":"WP","聚":"SO","徑":"HM","恰":"PR","挑":"QO","袋":"OV","灰":"KF","捕":"QB","徐":"HD","珍":"MH","幕":"TB","映":"AK","裂":"MV","泰":"QE","隔":"NB","啓":"HR","尖":"FK","忠":"LP","累":"WF","炎":"FF","暫":"JA","估":"OR","泛":"EO","荒":"TU","償":"OC","橫":"DC","拒":"QS","瑞":"MB","憶":"PP","孤":"NO","鼻":"HL","鬧":"LB","羊":"TQ","呆":"RD","厲":"MB","衡":"HN","胞":"BU","零":"MI","窮":"JN","舍":"OR","碼":"MF","赫":"GC","婆":"EV","魂":"MI","災":"VF","洪":"EC","腿":"BV","膽":"BR","津":"EQ","俗":"OR","辯":"YJ","胸":"BK","曉":"AU","勁":"MS","貧":"CC","仁":"OM","偶":"OB","輯":"JJ","邦":"QL","恢":"PF","賴":"DC","圈":"WU","摸":"QK","仰":"OL","潤":"EG","堆":"GG","碰":"MC","艇":"HG","稍":"HB","遲":"YQ","輛":"JB","廢":"IE","淨":"ED","兇":"UU","署":"WA","壁":"SG","御":"HL","奉":"QQ","旋":"YO","冬":"HY","礦":"MC","抬":"QR","蛋":"NI","晨":"AV","伏":"OK","吹":"RO","雞":"BG","倍":"OR","糊":"FB","秦":"QD","盾":"HU","杯":"DF","租":"HM","騎":"SR","乏":"HO","隆":"NM","診":"YH","奴":"VE","攝":"QJ","喪":"GV","污":"ES","渡":"EE","旗":"YC","甘":"TM","耐":"MI","憑":"IP","扎":"QU","搶":"QR","緒":"VA","粗":"FM","肩":"HB","梁":"ED","幻":"VS","菲":"TY","皆":"PA","碎":"MJ","宙":"JW","叔":"YE","巖":"UK","蕩":"TH","綜":"VF","爬":"HU","荷":"TR","悉":"HP","蒂":"TB","返":"YE","井":"TT","壯":"VG","薄":"TI","悄":"PB","掃":"QB","敏":"OK","礙":"MO","殖":"MM","詳":"YQ","迪":"YW","矛":"NH","霍":"MG","允":"IU","幅":"LW","撒":"QK","剩":"HN","凱":"UN","顆":"WC","罵":"WF","賞":"FC","液":"EK","番":"HW","箱":"HU","貼":"BR","漫":"EE","酸":"ME","郎":"IL","腰":"BV","舒":"ON","眉":"AU","憂":"ME","浮":"ED","辛":"YJ","戀":"VP","餐":"YV","嚇":"RC","挺":"QG","勵":"MS","辭":"BJ","艘":"HE","鍵":"CQ","伍":"OM","峯":"UJ","尺":"SO","昨":"AS","黎":"HE","輩":"LJ","貫":"WC","偵":"OC","滑":"EB","券":"FH","崇":"UF","擾":"QE","憲":"JP","繞":"VU","趨":"GU","慈":"TP","喬":"HR","閱":"AU","汗":"EJ","枝":"DE","拖":"QD","墨":"WG","脅":"KB","插":"QX","箭":"HN","臘":"BV","粉":"FH","泥":"EP","氏":"HP","彭":"GH","拔":"QE","騙":"SB","鳳":"HF","慧":"QP","媒":"VD","佩":"OB","憤":"PC","撲":"QO","齡":"YI","驅":"SR","惜":"PA","豪":"YO","掩":"QU","兼":"TC","躍":"RG","屍":"SP","肅":"LX","帕":"LA","駛":"SK","堡":"OG","屆":"SG","欣":"HO","惠":"JP","冊":"BT","儲":"OA","飄":"MI","桑":"ED","閒":"AB","慘":"PH","潔":"EF","蹤":"RO","勃":"JS","賓":"JC","頻":"YC","仇":"ON","磨":"IR","遞":"YN","邪":"ML","撞":"QG","擬":"QO","滾":"EV","奏":"QK","巡":"YV","顏":"YC","劑":"YN","績":"VC","貢":"MC","瘋":"KI","坡":"GE","瞧":"BF","截":"JG","燃":"FF","焦":"OF","殿":"SE","僞":"OF","柳":"DL","鎖":"CC","逼":"YW","頗":"DC","昏":"HA","勸":"TS","呈":"RG","搜":"QE","勤":"TS","戒":"IT","駕":"KF","漂":"EF","飲":"OO","曹":"TA","朵":"HD","仔":"OD","柔":"ND","倆":"OB","孟":"NT","腐":"IB","幼":"VS","踐":"RI","籍":"HA","牧":"HK","涼":"EF","牲":"HM","佳":"OG","娜":"VL","濃":"EV","芳":"TS","稿":"HB","竹":"H","腹":"BE","跌":"RO","邏":"YG","垂":"HM","遵":"YI","脈":"BV","貌":"BU","柏":"DA","獄":"KK","猜":"KB","憐":"PQ","惑":"IP","陶":"NU","獸":"RK","帳":"LV","飾":"OB","貸":"OC","昌":"AA","敘":"OK","躺":"HR","鋼":"CU","溝":"EB","寄":"JR","扶":"QO","鋪":"CB","鄧":"NL","壽":"GI","懼":"PG","詢":"YA","湯":"EH","盜":"ET","肥":"BU","嘗":"FA","匆":"PK","輝":"FJ","奈":"KF","扣":"QR","廷":"NG","澳":"EK","嘛":"RD","董":"TG","遷":"YU","凝":"IO","慰":"SP","厭":"MK","髒":"BT","騰":"BF","幽":"UI","怨":"NP","鞋":"TG","丟":"MI","埋":"GG","泉":"HE","湧":"ES","轄":"JR","躲":"HD","晉":"MA","紫":"YF","艱":"TV","魏":"HI","吾":"MR","慌":"PU","祝":"IU","郵":"HL","吐":"RG","狠":"KV","鑑":"CT","曰":"A","械":"DT","咬":"RK","鄰":"FL","赤":"GC","擠":"QX","彎":"VN","椅":"DR","陪":"NR","割":"JN","揭":"QV","韋":"DQ","悟":"PR","聰":"SP","霧":"MS","鋒":"CJ","梯":"DH","貓":"BW","祥":"IQ","闊":"AR","譽":"HR","籌":"HI","叢":"TE","牽":"YQ","鳴":"RF","沈":"EU","閣":"AR","穆":"HH","屈":"SU","旨":"PA","袖":"LW","獵":"KV","臂":"SB","蛇":"LP","賀":"KC","柱":"DG","拋":"QS","鼠":"HV","瑟":"MH","戈":"I","牢":"JQ","遜":"YF","邁":"YB","欺":"TO","噸":"RC","琴":"MN","衰":"YV","瓶":"TN","惱":"PW","燕":"TF","仲":"OL","誘":"YS","狼":"KV","池":"ED","疼":"KY","盧":"YT","仗":"OK","冠":"BI","粒":"FT","遙":"YU","呂":"RR","玄":"YI","塵":"IG","馮":"IF","撫":"QF","淺":"EI","敦":"YK","糾":"VL","鑽":"CC","晶":"AA","豈":"UT","峽":"UO","蒼":"TR","噴":"RC","耗":"QU","凌":"IE","敲":"YE","菌":"TD","賠":"BR","塗":"EG","粹":"FJ","扁":"HT","虧":"YS","寂":"JE","煤":"FD","熊":"IF","恭":"TP","溼":"EG","循":"HU","暖":"AE","糖":"FR","賦":"BM","抑":"QL","秩":"HO","帽":"LU","哀":"YV","宿":"JA","踏":"RA","爛":"FW","袁":"GV","侯":"OK","抖":"QJ","夾":"KO","昆":"AP","肝":"BJ","擦":"QF","豬":"MA","煉":"FF","恆":"PM","慎":"PC","搬":"QE","紐":"VG","紋":"VK","玻":"ME","漁":"EF","磁":"MI","銅":"CR","齒":"YO","跨":"RS","押":"QL","怖":"PB","漠":"EK","疲":"KE","叛":"FE","遣":"YR","茲":"TI","祭":"BF","醉":"MJ","拳":"FQ","彌":"NB","斜":"OJ","檔":"DW","稀":"HB","捷":"QO","膚":"YB","疫":"KE","腫":"BG","豆":"MT","削":"FN","崗":"UU","晃":"AU","吞":"MR","宏":"JI","癌":"KU","肚":"BG","隸":"DE","履":"SE","漲":"EV","耀":"FG","扭":"QG","壇":"GM","撥":"QE","沃":"EK","繪":"VA","伐":"OI","堪":"GV","僕":"OO","郭":"YL","犧":"HS","殲":"MM","墓":"TG","僱":"OG","廉":"IC","契":"QK","拼":"QT","懲":"HP","捉":"QO","覆":"ME","刷":"SN","劫":"GS","嫌":"VC","瓜":"HO","歇":"AO","雕":"BG","悶":"AP","乳":"BU","串":"LL","娃":"VG","繳":"VK","喚":"RK","贏":"YC","蓮":"TJ","霸":"MB","桃":"DO","妥":"BV","瘦":"KE","搭":"QR","赴":"GY","嶽":"UK","嘉":"GR","艙":"HR","俊":"OE","址":"GM","龐":"IP","耕":"QT","銳":"CU","縫":"VJ","悔":"PY","邀":"YK","玲":"MI","惟":"PG","斥":"HY","宅":"JP","添":"EP","挖":"QN","呵":"RR","訟":"YI","氧":"OQ","浩":"ER","羽":"SM","斤":"HL","酷":"MR","掠":"QF","妖":"VK","禍":"IR","侍":"OI","乙":"NU","妨":"VS","貪":"OC","掙":"QD","汪":"EG","尿":"SE","莉":"TN","懸":"BP","脣":"MB","翰":"JM","倉":"OR","軌":"JN","枚":"DK","鹽":"ST","覽":"SU","傅":"OI","帥":"HB","廟":"IB","芬":"TH","屏":"ST","寺":"GI","胖":"BQ","璃":"MB","愚":"WP","滴":"EB","疏":"NU","蕭":"TX","姿":"IV","顫":"YC","醜":"MI","劣":"FS","柯":"DR","寸":"DI","扔":"QS","盯":"BN","辱":"MI","匹":"SC","俱":"OC","辨":"YJ","餓":"OI","蜂":"LJ","哦":"RI","腔":"BM","鬱":"DH","潰":"EC","謹":"YM","糟":"FA","葛":"TV","苗":"TW","腸":"BH","忌":"SP","溜":"EW","鴻":"EF","爵":"BI","鵬":"BF","鷹":"IF","籠":"HP","丘":"OM","桂":"DG","滋":"EI","聊":"SL","擋":"QW","綱":"VU","肌":"BN","茨":"TO","殼":"GE","痕":"KV","碗":"MU","穴":"JC","膀":"BS","卓":"YJ","賢":"SC","臥":"SO","膜":"BK","毅":"YE","錦":"CB","欠":"NO","哩":"RG","函":"UE","茫":"TV","昂":"AL","薛":"TJ","皺":"PE","誇":"YS","豫":"NO","胃":"WB","舌":"HR","剝":"VN","傲":"OK","拾":"QR","窩":"JR","睜":"BD","攜":"QB","陵":"NE","哼":"RN","棉":"DB","晴":"AB","鈴":"CI","填":"GC","飼":"OR","渴":"EV","吻":"RH","扮":"QH","逆":"YU","脆":"BU","喘":"RB","罩":"WJ","卜":"Y","爐":"FT","柴":"YD","愉":"PN","繩":"VU","胎":"BR","蓄":"TW","眠":"BP","竭":"YV","喂":"RV","傻":"OE","慕":"TP","渾":"EJ","奸":"VJ","扇":"HM","櫃":"DC","悅":"PU","攔":"QW","誕":"YM","飽":"OU","乾":"JN","泡":"EU"};
+
+/* 26 鍵 -> 倉頡字根 */
+const RAD={A:'日',B:'月',C:'金',D:'木',E:'水',F:'火',G:'土',H:'竹',I:'戈',J:'十',K:'大',L:'中',M:'一',N:'弓',O:'人',P:'心',Q:'手',R:'口',S:'尸',T:'廿',U:'山',V:'女',W:'田',X:'難',Y:'卜',Z:'　'};
+
+/* 手機 QWERTY 排列(對應實體鍵盤位置, 練肌肉記憶) */
+const ROWS=['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'];
+
+const ALL_KEYS=Object.keys(DICT);
+const TOTAL=10;
+
+let queue=[], qi=0, score=0, correctCount=0, input='', answer='', locked=false;
+
+/* DOM */
+const $=id=>document.getElementById(id);
+const elChar=$('char'), elCode=$('codeRow'), elScore=$('score'), elFill=$('pfill'),
+      elStage=$('stage'), elSheet=$('sheet'), elKbd=$('kbd');
+
+/* 建立鍵盤(只建一次) */
+function buildKeyboard(){
+  ROWS.forEach(row=>{
+    const r=document.createElement('div'); r.className='krow';
+    for(const L of row){
+      const b=document.createElement('button'); b.className='key';
+      b.innerHTML=`<span class="kl">${L}</span><span class="kr">${RAD[L]}</span>`;
+      b.addEventListener('click',()=>onKey(L));
+      r.appendChild(b);
+    }
+    elKbd.appendChild(r);
+  });
+}
+
+function pickQuestions(){
+  const pool=ALL_KEYS.slice();
+  // Fisher-Yates 洗牌取前 TOTAL, 效能高、不卡頓
+  for(let i=pool.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [pool[i],pool[j]]=[pool[j],pool[i]];
+  }
+  return pool.slice(0,TOTAL);
+}
+
+function startGame(){
+  queue=pickQuestions(); qi=0; score=0; correctCount=0;
+  $('startScreen').classList.add('hide');
+  $('endScreen').classList.add('hide');
+  updateScore();
+  renderQuestion();
+}
+
+function renderQuestion(){
+  input=''; locked=false;
+  const ch=queue[qi]; answer=DICT[ch];
+  elChar.textContent=ch;
+  elChar.classList.remove('pop'); void elChar.offsetWidth; elChar.classList.add('pop');
+  drawCode();
+  setKeysDisabled(false);
+  elFill.style.width=(qi/TOTAL*100)+'%';
+}
+
+function drawCode(){
+  elCode.innerHTML='';
+  const slots=Math.max(answer.length, input.length);
+  for(let i=0;i<slots;i++){
+    const L=input[i];
+    const c=document.createElement('div');
+    if(L){
+      c.className='chip';
+      c.innerHTML=`<span class="rad">${RAD[L]}</span><span class="ltr">${L}</span>`;
+    }else{
+      c.className='chip empty';
+      c.innerHTML=`<span class="rad">？</span>`;
+    }
+    elCode.appendChild(c);
+  }
+}
+
+function onKey(L){
+  if(locked) return;
+  if(input.length>=answer.length) return;
+  input+=L;
+  drawCode();
+  if(input.length===answer.length){
+    locked=true; setKeysDisabled(true);
+    setTimeout(judge,180);
+  }
+}
+
+function judge(){
+  if(input===answer){
+    score+=10; correctCount++; updateScore();
+    showSheet(true);
+    setTimeout(()=>{ hideSheet(); nextQuestion(); },800);
+  }else{
+    score-=5; updateScore();
+    elStage.classList.remove('shake'); void elStage.offsetWidth; elStage.classList.add('shake');
+    showSheet(false);
+  }
+}
+
+function nextQuestion(){
+  qi++;
+  if(qi>=TOTAL){ endGame(); }
+  else{ renderQuestion(); }
+}
+
+/* 回饋底板 */
+function showSheet(ok){
+  elSheet.className='sheet '+(ok?'ok':'no');
+  $('badge').textContent=ok?'✓':'✕';
+  $('sheetTitle').textContent=ok?'答對了！  +10':'答錯了   −5';
+  if(ok){
+    $('ansLine').textContent='';
+    $('contBtn').style.display='none';
+  }else{
+    const glyph=[...answer].map(c=>RAD[c]).join('');
+    $('ansLine').innerHTML=`正確答案：<b>${glyph}</b> （${answer}）`;
+    $('contBtn').style.display='block';
+  }
+  requestAnimationFrame(()=>elSheet.classList.add('show'));
+}
+function hideSheet(){ elSheet.classList.remove('show'); }
+
+$('contBtn').addEventListener('click',()=>{ hideSheet(); setTimeout(nextQuestion,120); });
+
+function endGame(){
+  elFill.style.width='100%';
+  const acc=Math.round(correctCount/TOTAL*100);
+  $('finalScore').textContent=score;
+  $('finalAcc').textContent=acc+'%';
+  let emoji,title,msg;
+  if(acc===100){ emoji='🏆'; title='完美通關！'; msg='全部答對，你已經是速成高手了！'; }
+  else if(acc>=80){ emoji='🎉'; title='表現很棒！'; msg='只差一點點就滿分，繼續保持！'; }
+  else if(acc>=50){ emoji='💪'; title='不錯喔！'; msg='多練幾次，速度會越來越快。'; }
+  else{ emoji='🌱'; title='剛起步～'; msg='別氣餒，速成靠的是熟練，再來一局！'; }
+  $('endEmoji').textContent=emoji;
+  $('endTitle').textContent=title;
+  $('endMsg').textContent=msg;
+  $('endScreen').classList.remove('hide');
+}
+
+function updateScore(){ elScore.textContent=score; }
+function setKeysDisabled(v){ elKbd.querySelectorAll('.key').forEach(k=>k.disabled=v); }
+
+$('startBtn').addEventListener('click',startGame);
+$('againBtn').addEventListener('click',startGame);
+
+/* 防止雙擊縮放(iOS Safari) */
+let lastTouch=0;
+document.addEventListener('touchend',e=>{
+  const now=Date.now();
+  if(now-lastTouch<=300){ e.preventDefault(); }
+  lastTouch=now;
+},{passive:false});
+
+buildKeyboard();
+</script>
+</body>
+</html>
